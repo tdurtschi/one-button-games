@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Balloon Pop · one button games</title>
+    <link rel="stylesheet" href="../style.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎈</text></svg>"
+    />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="home" href="../">one button games</a>
+      <span>Balloon Pop</span>
+    </header>
+    <main>
+      <div class="game-hud">
+        <span class="stat" id="remaining">🎈 12 left</span>
+        <span class="stat" id="timer">0.0s</span>
+      </div>
+      <div class="stage" id="stage">
+        <canvas id="game" width="900" height="600"></canvas>
+        <div class="overlay" id="overlay">
+          <h2>Balloon Pop</h2>
+          <p>Pop every balloon from the moving car.</p>
+          <p class="big">Click or press space to start</p>
+        </div>
+      </div>
+      <p class="hint">
+        One button: click anywhere on the game or press the space bar. You pop
+        every balloon inside the circle around the car.
+      </p>
+    </main>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>
