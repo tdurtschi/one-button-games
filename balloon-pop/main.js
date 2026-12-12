@@ -1,14 +1,20 @@
 // Rendering and input for Balloon Pop. All game rules live in game.js.
 
-import { createTrack, createGame, placeBalloons, BALLOON_RADIUS } from './game.js'
+import {
+  createTrack,
+  createGame,
+  placeBalloons,
+  BALLOON_RADIUS,
+  DIFFICULTIES,
+  tuningFor,
+} from './game.js'
 
 const WIDTH = 900
 const HEIGHT = 600
 const TRACK_RECT = { x: 110, y: 100, width: 680, height: 400, radius: 90 }
-const SPEED = 170
-const POP_RADIUS = 80
-const BALLOON_COUNT = 12
 const BALLOON_COLORS = ['#ff5d5d', '#ffb020', '#3ec97e', '#4aa8ff', '#b06ef0', '#ff7ab8']
+const DIFFICULTY_LABELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }
+const DIFFICULTY_STORAGE_KEY = 'balloon-pop:difficulty'
 
 const canvas = document.querySelector('#game')
 const ctx = canvas.getContext('2d')
@@ -16,6 +22,7 @@ const stage = document.querySelector('#stage')
 const overlay = document.querySelector('#overlay')
 const remainingEl = document.querySelector('#remaining')
 const timerEl = document.querySelector('#timer')
+const introOverlayHTML = overlay.innerHTML
 
 const dpr = Math.min(window.devicePixelRatio || 1, 2)
 canvas.width = WIDTH * dpr
@@ -23,6 +30,59 @@ canvas.height = HEIGHT * dpr
 ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
 const track = createTrack(TRACK_RECT)
+
+// The chosen difficulty names the tuning for the round, and the page remembers
+// the choice between visits. An unknown stored value falls back to medium.
+function storedDifficulty() {
+  try {
+    return localStorage.getItem(DIFFICULTY_STORAGE_KEY)
+  } catch {
+    return null
+  }
+}
+
+function rememberDifficulty(name) {
+  try {
+    localStorage.setItem(DIFFICULTY_STORAGE_KEY, name)
+  } catch {
+    // Storage can be blocked; the choice still applies to this visit.
+  }
+}
+
+const stored = storedDifficulty()
+let difficulty = DIFFICULTIES.includes(stored) ? stored : 'medium'
+let tuning = tuningFor(difficulty)
+
+const difficultyButtons = new Map()
+const difficultyToggle = document.createElement('div')
+difficultyToggle.className = 'difficulty'
+difficultyToggle.setAttribute('role', 'group')
+difficultyToggle.setAttribute('aria-label', 'Difficulty')
+
+for (const name of DIFFICULTIES) {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'difficulty-option'
+  button.dataset.difficulty = name
+  button.textContent = DIFFICULTY_LABELS[name]
+  button.addEventListener('click', () => {
+    if (name !== difficulty) setDifficulty(name)
+    // Drop focus so the next space press plays the round instead of
+    // activating the button again.
+    button.blur()
+  })
+  difficultyButtons.set(name, button)
+  difficultyToggle.appendChild(button)
+}
+timerEl.before(difficultyToggle)
+
+function markDifficulty(name) {
+  for (const [buttonName, button] of difficultyButtons) {
+    button.classList.toggle('selected', buttonName === name)
+    button.setAttribute('aria-pressed', String(buttonName === name))
+  }
+}
+markDifficulty(difficulty)
 
 let state = 'ready' // ready | playing | won
 let game = newGame()
@@ -33,10 +93,26 @@ let lastFrame = null
 function newGame() {
   return createGame({
     track,
-    balloons: placeBalloons(track, { count: BALLOON_COUNT, popRadius: POP_RADIUS }),
-    speed: SPEED,
-    popRadius: POP_RADIUS,
+    balloons: placeBalloons(track, { count: tuning.balloonCount, popRadius: tuning.popRadius }),
+    speed: tuning.speed,
+    popRadius: tuning.popRadius,
   })
+}
+
+function setDifficulty(name) {
+  difficulty = name
+  tuning = tuningFor(name)
+  rememberDifficulty(name)
+  markDifficulty(name)
+  startRound()
+}
+
+function startRound() {
+  game = newGame()
+  effects = []
+  state = 'ready'
+  overlay.innerHTML = introOverlayHTML
+  overlay.hidden = false
 }
 
 function press() {
@@ -80,6 +156,7 @@ stage.addEventListener('pointerdown', (event) => {
 })
 window.addEventListener('keydown', (event) => {
   if (event.code !== 'Space' || event.repeat) return
+  if (event.target instanceof Element && event.target.closest('.difficulty')) return
   event.preventDefault()
   press()
 })
@@ -147,7 +224,7 @@ function draw(time) {
   const vehicle = game.vehicle
   // Pop reach
   ctx.beginPath()
-  ctx.arc(vehicle.x, vehicle.y, POP_RADIUS, 0, Math.PI * 2)
+  ctx.arc(vehicle.x, vehicle.y, tuning.popRadius, 0, Math.PI * 2)
   ctx.fillStyle = 'rgba(255, 255, 255, 0.22)'
   ctx.fill()
   ctx.lineWidth = 2

@@ -5,6 +5,23 @@
 // whose center is within popRadius of the vehicle. The game is over when
 // every balloon is popped.
 
+// Difficulties, easiest first. Each names a tuning for a round: how fast the
+// car drives, how far a press reaches, and how many balloons must be popped.
+// Medium is the tuning the game originally shipped with.
+export const DIFFICULTIES = ['easy', 'medium', 'hard']
+
+const DIFFICULTY_TUNINGS = {
+  easy: { speed: 120, popRadius: 110, balloonCount: 8 },
+  medium: { speed: 170, popRadius: 80, balloonCount: 12 },
+  hard: { speed: 230, popRadius: 60, balloonCount: 18 },
+}
+
+export function tuningFor(difficulty) {
+  return Object.hasOwn(DIFFICULTY_TUNINGS, difficulty)
+    ? DIFFICULTY_TUNINGS[difficulty]
+    : DIFFICULTY_TUNINGS.medium
+}
+
 export const BALLOON_RADIUS = 14
 
 export function createTrack({ x, y, width, height, radius }) {
