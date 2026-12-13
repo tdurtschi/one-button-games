@@ -10,9 +10,17 @@
   box-sizing: border-box;
 }
 
-/* Stop Safari's double-tap zoom on rapid presses; pinch zoom still works. */
-html {
+/* Stop Safari's double-tap zoom on rapid presses. Set it on the tap
+   targets themselves: Safari ignores the value on ancestors alone. */
+html,
+a,
+button,
+.stage,
+.overlay {
   touch-action: manipulation;
+}
+
+html {
   -webkit-tap-highlight-color: transparent;
 }
 
