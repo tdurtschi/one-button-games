@@ -15,6 +15,7 @@
 html,
 a,
 button,
+canvas,
 .stage,
 .overlay {
   touch-action: manipulation;
