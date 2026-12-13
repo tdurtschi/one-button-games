@@ -11,6 +11,14 @@ A static site of little games played with one button: a click or the space bar.
   The world speeds up the longer you last; hitting an obstacle ends the run.
   A toggle switches character/obstacle pairs: dino/cactus, penguin/ice spike,
   robot/crate.
+- **Flap** — one button flaps against gravity. Fly through the gap in each
+  obstacle pair; touching anything ends the run. Themes: bird/pipes,
+  plane/storm clouds, bee/flowers.
+- **Stack** — drop the sliding block onto the tower. The overhang is sliced
+  off, so the tower narrows; a miss ends the game. Day/sunset/night palettes.
+- **Knife Hit** — throw knives into the spinning target. Land on a stuck
+  knife and the run ends; clear a stage to face a faster spin. Log/apple/stone
+  themes.
 
 ## Run
 
