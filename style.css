@@ -239,3 +239,10 @@ main {
   background: var(--accent);
   color: #fff;
 }
+
+/* Stack */
+
+.stage-stack,
+.stack-hud {
+  max-width: 420px;
+}

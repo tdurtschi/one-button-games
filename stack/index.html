@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Stack · one button games</title>
+    <link rel="stylesheet" href="../style.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧱</text></svg>"
+    />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="home" href="../">one button games</a>
+      <span>Stack</span>
+    </header>
+    <main>
+      <div class="game-hud stack-hud">
+        <span class="stat" id="score">0 floors</span>
+      </div>
+      <div class="stage stage-stack" id="stage">
+        <canvas id="game" width="420" height="640"></canvas>
+        <div class="overlay" id="overlay">
+          <h2>Stack</h2>
+          <p>Drop each block onto the tower. Whatever hangs over the edge gets sliced off.</p>
+          <p class="big">Click or press space to start</p>
+        </div>
+      </div>
+      <p class="hint">
+        One button: click anywhere on the game or press the space bar. Land a
+        drop within a few pixels of the block below to keep the full width.
+        Switch the palette with the buttons above — switching starts a fresh
+        tower.
+      </p>
+    </main>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>
