@@ -239,3 +239,14 @@ main {
   background: var(--accent);
   color: #fff;
 }
+
+/* Knife Hit */
+
+.stage-portrait {
+  max-width: 420px;
+}
+
+main:has(.stage-portrait) .game-hud,
+main:has(.stage-portrait) .hint {
+  max-width: 420px;
+}
