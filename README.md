@@ -2,6 +2,8 @@
 
 A static site of little games played with one button: a click or the space bar.
 
+**Live demo:** https://tdurtschi.github.io/one-button-games/
+
 ## Games
 
 - **Balloon Pop** — a car drives a rounded-rectangle loop at constant speed.
