@@ -1,7 +1,7 @@
 // Rendering and input for Stack. All game rules live in domain.js.
 
 import {
-  THEMES,
+  PALETTES,
   WORLD,
   BLOCK,
   PERFECT,
@@ -16,8 +16,8 @@ const HEIGHT = WORLD.height
 // The domain's tests step the world at 60 ticks a second. The loop holds
 // the live game to the same beat whatever the display refresh does.
 const TICK = 1 / 60
-const THEME_STORAGE_KEY = 'stack:theme'
-const THEME_LABELS = { day: '☀️ Day', sunset: '🌇 Sunset', night: '🌙 Night' }
+const PALETTE_STORAGE_KEY = 'stack:palette'
+const PALETTE_LABELS = { day: '☀️ Day', sunset: '🌇 Sunset', night: '🌙 Night' }
 const GROUND_Y = HEIGHT - 60 // screen y of the ground line
 
 const canvas = document.querySelector('#game')
@@ -34,17 +34,17 @@ ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
 // The chosen palette is remembered between visits. An unknown stored
 // value falls back to the first palette.
-function storedTheme() {
+function storedPalette() {
   try {
-    return localStorage.getItem(THEME_STORAGE_KEY)
+    return localStorage.getItem(PALETTE_STORAGE_KEY)
   } catch {
     return null
   }
 }
 
-function rememberTheme(id) {
+function rememberPalette(id) {
   try {
-    localStorage.setItem(THEME_STORAGE_KEY, id)
+    localStorage.setItem(PALETTE_STORAGE_KEY, id)
   } catch {
     // Storage can be blocked; the choice still applies to this visit.
   }
@@ -52,43 +52,43 @@ function rememberTheme(id) {
 
 // The palette toggle reuses the site's pill buttons. Picking a palette
 // starts a fresh tower in those colors.
-const themeButtons = new Map()
-const themeToggle = document.createElement('div')
-themeToggle.className = 'difficulty'
-themeToggle.setAttribute('role', 'group')
-themeToggle.setAttribute('aria-label', 'Palette')
+const paletteButtons = new Map()
+const paletteToggle = document.createElement('div')
+paletteToggle.className = 'toggle'
+paletteToggle.setAttribute('role', 'group')
+paletteToggle.setAttribute('aria-label', 'Palette')
 
-for (const theme of THEMES) {
+for (const palette of PALETTES) {
   const button = document.createElement('button')
   button.type = 'button'
-  button.className = 'difficulty-option'
-  button.dataset.theme = theme.id
-  button.textContent = THEME_LABELS[theme.id] ?? theme.name
+  button.className = 'toggle-option'
+  button.dataset.palette = palette.id
+  button.textContent = PALETTE_LABELS[palette.id] ?? palette.name
   button.addEventListener('click', () => {
-    if (theme.id !== tower.theme.id) switchTheme(theme.id)
+    if (palette.id !== tower.palette.id) switchPalette(palette.id)
     // Drop focus so the next space press plays the game instead of
     // activating the button again.
     button.blur()
   })
-  themeButtons.set(theme.id, button)
-  themeToggle.appendChild(button)
+  paletteButtons.set(palette.id, button)
+  paletteToggle.appendChild(button)
 }
-scoreEl.before(themeToggle)
+scoreEl.before(paletteToggle)
 
-function markTheme(id) {
-  for (const [themeId, button] of themeButtons) {
-    button.classList.toggle('selected', themeId === id)
-    button.setAttribute('aria-pressed', String(themeId === id))
+function markPalette(id) {
+  for (const [paletteId, button] of paletteButtons) {
+    button.classList.toggle('selected', paletteId === id)
+    button.setAttribute('aria-pressed', String(paletteId === id))
   }
 }
 
-function initialThemeId() {
-  const stored = storedTheme()
-  return THEMES.some((theme) => theme.id === stored) ? stored : THEMES[0].id
+function initialPaletteId() {
+  const stored = storedPalette()
+  return PALETTES.some((palette) => palette.id === stored) ? stored : PALETTES[0].id
 }
 
-let tower = createTower(initialThemeId())
-markTheme(tower.theme.id)
+let tower = createTower(initialPaletteId())
+markPalette(tower.palette.id)
 
 let cameraY = 0 // how far the view has risen with the tower
 let flashes = [] // perfect-drop rings, by floor level
@@ -96,10 +96,10 @@ let toppledAt = 0
 let frameCarry = 0 // leftover real time, spent one tick at a time
 let lastFrame = null
 
-function switchTheme(id) {
+function switchPalette(id) {
   tower = createTower(id)
-  rememberTheme(id)
-  markTheme(id)
+  rememberPalette(id)
+  markPalette(id)
   cameraY = 0
   flashes = []
   showIntro()
@@ -143,7 +143,7 @@ stage.addEventListener('pointerdown', (event) => {
 })
 window.addEventListener('keydown', (event) => {
   if (event.code !== 'Space' || event.repeat) return
-  if (event.target instanceof Element && event.target.closest('.difficulty')) return
+  if (event.target instanceof Element && event.target.closest('.toggle')) return
   event.preventDefault()
   pressButton()
 })
@@ -201,9 +201,9 @@ window.stack = {
 }
 
 function blockColor(level) {
-  const theme = tower.theme
-  const hue = (theme.hue + level * 8) % 360
-  return `hsl(${hue}, ${theme.sat}%, ${theme.light}%)`
+  const palette = tower.palette
+  const hue = (palette.hue + level * 8) % 360
+  return `hsl(${hue}, ${palette.sat}%, ${palette.light}%)`
 }
 
 function screenY(worldY) {
@@ -223,17 +223,17 @@ function drawBlock(x, worldBottom, width, level) {
 }
 
 function draw() {
-  const theme = tower.theme
+  const palette = tower.palette
   const sky = ctx.createLinearGradient(0, 0, 0, HEIGHT)
-  sky.addColorStop(0, theme.sky[0])
-  sky.addColorStop(1, theme.sky[1])
+  sky.addColorStop(0, palette.sky[0])
+  sky.addColorStop(1, palette.sky[1])
   ctx.fillStyle = sky
   ctx.fillRect(0, 0, WIDTH, HEIGHT)
 
   // Ground, until the camera rises past it.
   const groundTop = GROUND_Y + cameraY
   if (groundTop < HEIGHT) {
-    ctx.fillStyle = theme.ground
+    ctx.fillStyle = palette.ground
     ctx.fillRect(0, groundTop, WIDTH, HEIGHT - groundTop)
   }
 

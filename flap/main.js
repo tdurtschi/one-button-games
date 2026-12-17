@@ -1,6 +1,6 @@
 // Rendering and input for Flap. All game rules live in domain.js.
 
-import { PAIRS, WORLD, speedAt, createRun, press, step, score } from './domain.js'
+import { PAIRS, WORLD, speedAt, createGame, press, step, score } from './domain.js'
 
 const WIDTH = WORLD.width
 const HEIGHT = WORLD.height
@@ -41,21 +41,21 @@ function rememberPair(id) {
 }
 
 // The pair toggle reuses the site's pill buttons. Picking a pair starts a
-// fresh run with that pair's character and obstacles.
+// fresh game with that pair's character and obstacles.
 const pairButtons = new Map()
 const pairToggle = document.createElement('div')
-pairToggle.className = 'difficulty'
+pairToggle.className = 'toggle'
 pairToggle.setAttribute('role', 'group')
 pairToggle.setAttribute('aria-label', 'Character and obstacles')
 
 for (const pair of PAIRS) {
   const button = document.createElement('button')
   button.type = 'button'
-  button.className = 'difficulty-option'
+  button.className = 'toggle-option'
   button.dataset.pair = pair.id
   button.textContent = PAIR_LABELS[pair.id] ?? pair.name
   button.addEventListener('click', () => {
-    if (pair.id !== run.pair.id) switchPair(pair.id)
+    if (pair.id !== game.pair.id) switchPair(pair.id)
     // Drop focus so the next space press plays the game instead of
     // activating the button again.
     button.blur()
@@ -72,8 +72,8 @@ function markPair(id) {
   }
 }
 
-let run = createRun(initialPairId())
-markPair(run.pair.id)
+let game = createGame(initialPairId())
+markPair(game.pair.id)
 
 let phase = 0 // seconds; drives the wing cycle
 let effects = [] // air puffs from each flap
@@ -87,7 +87,7 @@ function initialPairId() {
 }
 
 function switchPair(id) {
-  run = createRun(id)
+  game = createGame(id)
   rememberPair(id)
   markPair(id)
   effects = []
@@ -102,7 +102,7 @@ function showIntro() {
 function showCrash() {
   overlay.innerHTML = `
     <h2>Crashed! 💥</h2>
-    <p class="big">${score(run)} ${score(run) === 1 ? 'point' : 'points'}</p>
+    <p class="big">${score(game)} ${score(game) === 1 ? 'point' : 'points'}</p>
     <p>Click or press space to play again</p>
   `
   overlay.hidden = false
@@ -110,10 +110,10 @@ function showCrash() {
 
 function pressButton() {
   // Let the crash screen sit for a beat before a stray press clears it.
-  if (run.state === 'over' && performance.now() - crashedAt < 600) return
-  const wasRunning = run.state === 'running'
-  press(run)
-  if (wasRunning || run.state === 'running') puff()
+  if (game.state === 'over' && performance.now() - crashedAt < 600) return
+  const wasRunning = game.state === 'running'
+  press(game)
+  if (wasRunning || game.state === 'running') puff()
   overlay.hidden = true
 }
 
@@ -123,14 +123,14 @@ stage.addEventListener('pointerdown', (event) => {
 })
 window.addEventListener('keydown', (event) => {
   if (event.code !== 'Space' || event.repeat) return
-  if (event.target instanceof Element && event.target.closest('.difficulty')) return
+  if (event.target instanceof Element && event.target.closest('.toggle')) return
   event.preventDefault()
   pressButton()
 })
 
 // A little air kicked down by each flap.
 function puff() {
-  effects.push({ x: WORLD.flyerX + run.pair.flyer.width / 2, y: run.flyer.y + 12, age: 0 })
+  effects.push({ x: WORLD.flyerX + game.pair.flyer.width / 2, y: game.flyer.y + 12, age: 0 })
 }
 
 function frame(now) {
@@ -138,20 +138,20 @@ function frame(now) {
   lastFrame = now
   frameCarry += dt
 
-  const wasRunning = run.state === 'running'
+  const wasRunning = game.state === 'running'
 
   // Fixed ticks: the world always advances in 1/60s steps. A stalled tab
   // drops its backlog instead of teleporting the world forward.
   let ticks = 0
   while (frameCarry >= TICK && ticks < 20) {
-    step(run, TICK)
-    if (run.state === 'running') phase += TICK
+    step(game, TICK)
+    if (game.state === 'running') phase += TICK
     frameCarry -= TICK
     ticks++
   }
   if (ticks === 20) frameCarry = 0
 
-  if (wasRunning && run.state === 'over') {
+  if (wasRunning && game.state === 'over') {
     crashedAt = now
     showCrash()
   }
@@ -160,28 +160,28 @@ function frame(now) {
   effects = effects.filter((effect) => effect.age < 0.35)
 
   draw(now / 1000)
-  scoreEl.textContent = String(score(run))
+  scoreEl.textContent = `${score(game)} point${score(game) === 1 ? '' : 's'}`
   requestAnimationFrame(frame)
 }
 
 // A small handle for the end-to-end checks: they drive this page with real
-// key presses and read the live run to decide when to press.
+// key presses and read the live game to decide when to press.
 window.flap = {
-  run: () => run,
-  speed: () => (run.state === 'running' ? speedAt(run.distance) : 0),
+  game: () => game,
+  speed: () => (game.state === 'running' ? speedAt(game.distance) : 0),
   world: WORLD,
-  // The next pair the flyer has not cleared, with its gap line, so checks
+  // The next gate the flyer has not cleared, with its gap line, so checks
   // can time a real press.
   nextGap: () => {
-    if (run.state !== 'running') return null
-    const obstacle = run.obstacles.find((o) => o.x + o.width > WORLD.flyerX)
+    if (game.state !== 'running') return null
+    const obstacle = game.obstacles.find((o) => o.x + o.width > WORLD.flyerX)
     if (!obstacle) return null
     return { gapY: obstacle.gapY, gapHeight: obstacle.gapHeight, x: obstacle.x }
   },
 }
 
 // One drawing routine per pair. Each draws its character at the flyer's
-// spot and its obstacle pairs as they scroll past.
+// spot and the gates as they scroll past.
 const PAIR_ART = {
   bird: { drawFlyer: drawBird, drawObstacle: drawPipes },
   plane: { drawFlyer: drawPlane, drawObstacle: drawStormClouds },
@@ -196,12 +196,12 @@ function draw(time) {
   ctx.fillStyle = sky
   ctx.fillRect(0, 0, WIDTH, HEIGHT)
   drawSun(700, 46)
-  drawCloud(180 - (run.distance * 0.15) % (WIDTH + 200), 60, 1)
-  drawCloud(560 - (run.distance * 0.1) % (WIDTH + 200), 110, 0.8)
+  drawCloud(180 - (game.distance * 0.15) % (WIDTH + 200), 60, 1)
+  drawCloud(560 - (game.distance * 0.1) % (WIDTH + 200), 110, 0.8)
   drawCloud(340 + Math.sin(time * 0.2) * 12, 36, 0.6)
 
-  const art = PAIR_ART[run.pair.id] ?? PAIR_ART.bird
-  for (const obstacle of run.obstacles) art.drawObstacle(obstacle)
+  const art = PAIR_ART[game.pair.id] ?? PAIR_ART.bird
+  for (const obstacle of game.obstacles) art.drawObstacle(obstacle)
 
   // Ground: a firm line with pebbles that scroll at the world's speed.
   const groundY = WORLD.groundY
@@ -214,14 +214,14 @@ function draw(time) {
   ctx.lineTo(WIDTH, groundY + 1.5)
   ctx.stroke()
   ctx.fillStyle = '#cbb27f'
-  for (let x = -(run.distance % 90); x < WIDTH; x += 90) {
+  for (let x = -(game.distance % 90); x < WIDTH; x += 90) {
     ctx.beginPath()
     ctx.roundRect(x + 12, groundY + 14, 14, 4, 2)
     ctx.roundRect(x + 46, groundY + 26, 10, 4, 2)
     ctx.fill()
   }
 
-  art.drawFlyer(WORLD.flyerX, run.flyer.y, run.pair.flyer, phase, run.flyer.vy, time)
+  art.drawFlyer(WORLD.flyerX, game.flyer.y, game.pair.flyer, phase, game.flyer.vy, time)
   for (const effect of effects) drawPuff(effect)
 }
 
@@ -271,7 +271,7 @@ function tiltFor(vy) {
 
 function drawBird(x, y, size, phase, vy, time) {
   const cx = x + size.width / 2
-  const flap = run.state === 'running' ? Math.sin(phase * 22) : Math.sin(time * 5)
+  const flap = game.state === 'running' ? Math.sin(phase * 22) : Math.sin(time * 5)
   ctx.save()
   ctx.translate(cx, y)
   ctx.rotate(tiltFor(vy))
@@ -391,8 +391,8 @@ function drawPlane(x, y, size, phase, vy, time) {
   ctx.arc(9, -4, 4.5, Math.PI, 0)
   ctx.fill()
 
-  // Propeller: a blur that spins while the run is live.
-  const spin = run.state === 'running' ? Math.sin(time * 60) : 0.6
+  // Propeller: a blur that spins while the game is live.
+  const spin = game.state === 'running' ? Math.sin(time * 60) : 0.6
   ctx.strokeStyle = '#2b2b33'
   ctx.lineWidth = 2.5
   ctx.beginPath()
@@ -459,7 +459,7 @@ function drawStormClouds(obstacle) {
 
 function drawBee(x, y, size, phase, vy, time) {
   const cx = x + size.width / 2
-  const flap = run.state === 'running' ? Math.sin(phase * 30) : Math.sin(time * 8)
+  const flap = game.state === 'running' ? Math.sin(phase * 30) : Math.sin(time * 8)
   ctx.save()
   ctx.translate(cx, y)
   ctx.rotate(tiltFor(vy))

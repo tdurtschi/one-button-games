@@ -4,7 +4,7 @@
 // from the bottom; it flies straight up and sticks into the rim at whatever
 // angle the target has turned to when it lands. Stuck knives ride the
 // target. Land on a stuck knife (within TUNING.tolerance degrees) and the
-// run ends; throw every knife of a stage to clear it. Score = stages
+// game ends; throw every knife of a stage to clear it. Score = stages
 // cleared. Later stages spin faster, may reverse, and add pre-stuck knives.
 //
 // Fairness rule: every stage must be clearable. The plan divides the circle
@@ -12,7 +12,7 @@
 // knives sit near the centre of their own sectors, so every empty sector
 // stays wider than two collision tolerances and holds a player knife with
 // room to spare. The tests check the spacing by construction and play whole
-// runs with a bot that aims at the widest empty arc.
+// games with a bot that aims at the widest empty arc.
 
 // Target themes for the toggle. Art lives in main.js; the domain only
 // needs the identity.
@@ -105,88 +105,88 @@ export function stagePlan(stage, { random = Math.random } = {}) {
   return { speed: speedFor(stage), direction, knives, preStuck }
 }
 
-function loadStage(run, stage) {
-  const plan = stagePlan(stage, { random: run.random })
-  run.stage = stage
-  run.rotation = 0
-  run.speed = plan.speed
-  run.direction = plan.direction
-  run.knivesLeft = plan.knives
-  run.stuck = plan.preStuck.map((angle) => ({ angle, pre: true }))
-  run.flight = null
+function loadStage(game, stage) {
+  const plan = stagePlan(stage, { random: game.random })
+  game.stage = stage
+  game.rotation = 0
+  game.speed = plan.speed
+  game.direction = plan.direction
+  game.knivesLeft = plan.knives
+  game.stuck = plan.preStuck.map((angle) => ({ angle, pre: true }))
+  game.flight = null
 }
 
-export function createRun(themeId, { random = Math.random } = {}) {
-  const run = {
+export function createGame(themeId, { random = Math.random } = {}) {
+  const game = {
     theme: themeFor(themeId),
     state: 'ready', // ready | running | over
     cleared: 0,
     random,
   }
-  loadStage(run, 1)
-  return run
+  loadStage(game, 1)
+  return game
 }
 
-// The one button. It starts a waiting run, throws a knife in a live one,
+// The one button. It starts a waiting game, throws a knife in a live one,
 // and restarts a crashed one. A press while a knife is in the air does
 // nothing: one knife at a time.
-export function press(run) {
-  if (run.state === 'ready') {
-    run.state = 'running'
+export function press(game) {
+  if (game.state === 'ready') {
+    game.state = 'running'
     return
   }
-  if (run.state === 'over') {
-    const { theme, random } = run
-    Object.assign(run, createRun(theme.id, { random }), { state: 'running' })
+  if (game.state === 'over') {
+    const { theme, random } = game
+    Object.assign(game, createGame(theme.id, { random }), { state: 'running' })
     return
   }
-  if (!run.flight && run.knivesLeft > 0) {
-    run.flight = { y: WORLD.knifeY }
-    run.knivesLeft--
+  if (!game.flight && game.knivesLeft > 0) {
+    game.flight = { y: WORLD.knifeY }
+    game.knivesLeft--
   }
 }
 
-// The knife lands: stick it, or end the run on top of an earlier knife.
-function impact(run, rotationAtImpact) {
+// The knife lands: stick it, or end the game on top of an earlier knife.
+function impact(game, rotationAtImpact) {
   const angle = stickAngle(rotationAtImpact)
-  run.flight = null
-  if (run.stuck.some((knife) => angularDistance(knife.angle, angle) <= TUNING.tolerance)) {
-    run.state = 'over'
+  game.flight = null
+  if (game.stuck.some((knife) => angularDistance(knife.angle, angle) <= TUNING.tolerance)) {
+    game.state = 'over'
     return
   }
-  run.stuck.push({ angle })
-  if (run.knivesLeft === 0) {
-    run.cleared++
-    loadStage(run, run.stage + 1)
+  game.stuck.push({ angle })
+  if (game.knivesLeft === 0) {
+    game.cleared++
+    loadStage(game, game.stage + 1)
   }
 }
 
-// Advance the world by dt seconds. A run only moves while it is live.
-export function step(run, dt) {
-  if (run.state !== 'running') return
+// Advance the world by dt seconds. A game only moves while it is live.
+export function step(game, dt) {
+  if (game.state !== 'running') return
 
-  const omega = run.speed * run.direction
+  const omega = game.speed * game.direction
   const rimY = WORLD.targetY + WORLD.targetRadius
 
-  if (run.flight) {
+  if (game.flight) {
     const travel = TUNING.flightSpeed * dt
-    const distance = run.flight.y - rimY
+    const distance = game.flight.y - rimY
     if (travel >= distance) {
       // The knife lands partway through this tick; the target only turns
       // for that fraction before the stick angle is read.
       const fraction = distance / travel
-      const rotationAtImpact = run.rotation + omega * dt * fraction
-      run.rotation = normalizeAngle(run.rotation + omega * dt)
-      impact(run, rotationAtImpact)
+      const rotationAtImpact = game.rotation + omega * dt * fraction
+      game.rotation = normalizeAngle(game.rotation + omega * dt)
+      impact(game, rotationAtImpact)
       return
     }
-    run.flight.y -= travel
+    game.flight.y -= travel
   }
 
-  run.rotation = normalizeAngle(run.rotation + omega * dt)
+  game.rotation = normalizeAngle(game.rotation + omega * dt)
 }
 
 // The score: stages cleared.
-export function score(run) {
-  return run.cleared
+export function score(game) {
+  return game.cleared
 }

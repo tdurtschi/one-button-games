@@ -15,15 +15,15 @@
 
 // Palettes for the toggle. Each carries a sky gradient and the hue the
 // block colors cycle from.
-export const THEMES = [
+export const PALETTES = [
   { id: 'day', name: 'Day', sky: ['#aee3f7', '#e9f8ff'], ground: '#efe0c0', hue: 160, sat: 62, light: 52 },
   { id: 'sunset', name: 'Sunset', sky: ['#ff9d5c', '#ffd9a0'], ground: '#e0a878', hue: 12, sat: 74, light: 56 },
   { id: 'night', name: 'Night', sky: ['#141b33', '#3a2f63'], ground: '#232a4d', hue: 210, sat: 58, light: 58 },
 ]
 
 // An unknown palette id falls back to the first palette.
-export function themeFor(id) {
-  return THEMES.find((theme) => theme.id === id) ?? THEMES[0]
+export function paletteFor(id) {
+  return PALETTES.find((palette) => palette.id === id) ?? PALETTES[0]
 }
 
 // The world is one narrow screen. The tower grows up the middle while
@@ -66,9 +66,9 @@ function spawnMoving(tower) {
   }
 }
 
-export function createTower(themeId) {
+export function createTower(paletteId) {
   const tower = {
-    theme: themeFor(themeId),
+    palette: paletteFor(paletteId),
     state: 'ready', // ready | running | over
     floors: [{ x: (WORLD.width - BLOCK.baseWidth) / 2, width: BLOCK.baseWidth }],
     moving: null,
@@ -98,7 +98,7 @@ export function press(tower) {
     return
   }
   if (tower.state === 'over') {
-    Object.assign(tower, createTower(tower.theme.id), { state: 'running' })
+    Object.assign(tower, createTower(tower.palette.id), { state: 'running' })
     return
   }
 

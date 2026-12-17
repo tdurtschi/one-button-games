@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
-  THEMES,
-  themeFor,
+  PALETTES,
+  paletteFor,
   WORLD,
   BLOCK,
   SPEED,
@@ -30,21 +30,21 @@ function dropAt(tower, offset) {
 }
 
 test('the game ships at least three palettes', () => {
-  assert.ok(THEMES.length >= 3, 'the toggle needs at least three palettes')
-  assert.equal(new Set(THEMES.map((theme) => theme.id)).size, THEMES.length)
-  for (const theme of THEMES) {
-    assert.ok(theme.name.length > 0, 'each palette needs a name for the toggle')
-    assert.equal(theme.sky.length, 2, 'each palette needs a sky gradient')
+  assert.ok(PALETTES.length >= 3, 'the toggle needs at least three palettes')
+  assert.equal(new Set(PALETTES.map((palette) => palette.id)).size, PALETTES.length)
+  for (const palette of PALETTES) {
+    assert.ok(palette.name.length > 0, 'each palette needs a name for the toggle')
+    assert.equal(palette.sky.length, 2, 'each palette needs a sky gradient')
   }
 })
 
 test('an unknown palette id falls back to the first palette', () => {
-  assert.equal(themeFor('nope'), THEMES[0])
-  assert.equal(themeFor(THEMES[1].id), THEMES[1])
+  assert.equal(paletteFor('nope'), PALETTES[0])
+  assert.equal(paletteFor(PALETTES[1].id), PALETTES[1])
 })
 
 test('a new tower waits with one centered base block and score zero', () => {
-  const tower = createTower(THEMES[0].id)
+  const tower = createTower(PALETTES[0].id)
   assert.equal(tower.state, 'ready')
   assert.equal(tower.floors.length, 1)
   assert.equal(top(tower).width, BLOCK.baseWidth)
@@ -56,7 +56,7 @@ test('a new tower waits with one centered base block and score zero', () => {
 })
 
 test('the first press starts the slide and the block bounces off the edges', () => {
-  const tower = createTower(THEMES[0].id)
+  const tower = createTower(PALETTES[0].id)
   press(tower)
   assert.equal(tower.state, 'running')
   let minX = Infinity
@@ -76,7 +76,7 @@ test('the first press starts the slide and the block bounces off the edges', () 
 })
 
 test('a perfectly aligned drop keeps the full width and adds a floor', () => {
-  const tower = createTower(THEMES[0].id)
+  const tower = createTower(PALETTES[0].id)
   press(tower)
   dropAt(tower, 0)
   assert.equal(tower.floors.length, 2)
@@ -87,7 +87,7 @@ test('a perfectly aligned drop keeps the full width and adds a floor', () => {
 })
 
 test('an off-center drop keeps exactly the overlap and slices the overhang', () => {
-  const tower = createTower(THEMES[0].id)
+  const tower = createTower(PALETTES[0].id)
   press(tower)
   const base = top(tower)
 
@@ -110,7 +110,7 @@ test('an off-center drop keeps exactly the overlap and slices the overhang', () 
 })
 
 test('the tower shrinks floor by floor and the score counts floors stacked', () => {
-  const tower = createTower(THEMES[0].id)
+  const tower = createTower(PALETTES[0].id)
   press(tower)
   for (let i = 1; i <= 5; i++) {
     dropAt(tower, 20)
@@ -121,7 +121,7 @@ test('the tower shrinks floor by floor and the score counts floors stacked', () 
 })
 
 test('a near-perfect drop within the tolerance snaps and keeps the full width', () => {
-  const tower = createTower(THEMES[0].id)
+  const tower = createTower(PALETTES[0].id)
   press(tower)
   const base = top(tower)
   dropAt(tower, PERFECT)
@@ -135,7 +135,7 @@ test('a near-perfect drop within the tolerance snaps and keeps the full width', 
 })
 
 test('a drop that misses the tower entirely ends the game', () => {
-  const tower = createTower(THEMES[0].id)
+  const tower = createTower(PALETTES[0].id)
   press(tower)
   dropAt(tower, 10)
   const floors = tower.floors.length
@@ -154,14 +154,14 @@ test('a drop that misses the tower entirely ends the game', () => {
 })
 
 test('one press after a miss restarts a fresh running tower with the same palette', () => {
-  const tower = createTower(THEMES[1].id)
+  const tower = createTower(PALETTES[1].id)
   press(tower)
   dropAt(tower, 10)
   dropAt(tower, top(tower).width)
   assert.equal(tower.state, 'over')
   press(tower)
   assert.equal(tower.state, 'running')
-  assert.equal(tower.theme, THEMES[1])
+  assert.equal(tower.palette, PALETTES[1])
   assert.equal(score(tower), 0)
   assert.equal(top(tower).width, BLOCK.baseWidth)
 })
@@ -178,7 +178,7 @@ test('the slide speed rises very gradually per floor and stops at a cap', () => 
 })
 
 test('sliced pieces fall under gravity and leave the world', () => {
-  const tower = createTower(THEMES[0].id)
+  const tower = createTower(PALETTES[0].id)
   press(tower)
   dropAt(tower, 40)
   const piece = tower.falling[0]
@@ -190,10 +190,10 @@ test('sliced pieces fall under gravity and leave the world', () => {
   assert.equal(tower.falling.length, 0, 'fallen pieces are cleaned up')
 })
 
-// Play a whole run with a bot that drops at a fixed offset from the block
+// Play a whole game with a bot that drops at a fixed offset from the block
 // below, stepping the slide between drops like a real player would.
-function playRun(offset, floors) {
-  const tower = createTower(THEMES[0].id)
+function playGame(offset, floors) {
+  const tower = createTower(PALETTES[0].id)
   press(tower)
   for (let i = 0; i < floors && tower.state === 'running'; i++) {
     for (let t = 0; t < 30; t++) step(tower, DT)
@@ -203,14 +203,14 @@ function playRun(offset, floors) {
 }
 
 test('a perfect bot stacks a tall tower without losing width', () => {
-  const tower = playRun(0, 40)
+  const tower = playGame(0, 40)
   assert.equal(tower.state, 'running')
   assert.equal(score(tower), 40)
   assert.equal(top(tower).width, BLOCK.baseWidth)
 })
 
 test('a sloppy bot narrows the tower until a drop misses entirely', () => {
-  const tower = playRun(30, 100)
+  const tower = playGame(30, 100)
   assert.equal(tower.state, 'over')
   assert.ok(score(tower) >= 5, 'the tower narrows over several floors before the miss')
   assert.ok(score(tower) < 100)

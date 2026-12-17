@@ -31,7 +31,7 @@ ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
 const track = createTrack(TRACK_RECT)
 
-// The chosen difficulty names the tuning for the round, and the page remembers
+// The chosen difficulty names the tuning for the game, and the page remembers
 // the choice between visits. An unknown stored value falls back to medium.
 function storedDifficulty() {
   try {
@@ -55,19 +55,19 @@ let tuning = tuningFor(difficulty)
 
 const difficultyButtons = new Map()
 const difficultyToggle = document.createElement('div')
-difficultyToggle.className = 'difficulty'
+difficultyToggle.className = 'toggle'
 difficultyToggle.setAttribute('role', 'group')
 difficultyToggle.setAttribute('aria-label', 'Difficulty')
 
 for (const name of DIFFICULTIES) {
   const button = document.createElement('button')
   button.type = 'button'
-  button.className = 'difficulty-option'
+  button.className = 'toggle-option'
   button.dataset.difficulty = name
   button.textContent = DIFFICULTY_LABELS[name]
   button.addEventListener('click', () => {
     if (name !== difficulty) setDifficulty(name)
-    // Drop focus so the next space press plays the round instead of
+    // Drop focus so the next space press plays the game instead of
     // activating the button again.
     button.blur()
   })
@@ -84,7 +84,7 @@ function markDifficulty(name) {
 }
 markDifficulty(difficulty)
 
-let state = 'ready' // ready | playing | won
+let state = 'ready' // ready | running | won
 let game = newGame()
 let effects = []
 let wonAt = 0
@@ -117,7 +117,7 @@ function startRound() {
 
 function press() {
   if (state === 'ready') {
-    state = 'playing'
+    state = 'running'
     overlay.hidden = true
     return
   }
@@ -125,7 +125,7 @@ function press() {
     if (performance.now() - wonAt < 600) return
     game = newGame()
     effects = []
-    state = 'playing'
+    state = 'running'
     overlay.hidden = true
     return
   }
@@ -156,7 +156,7 @@ stage.addEventListener('pointerdown', (event) => {
 })
 window.addEventListener('keydown', (event) => {
   if (event.code !== 'Space' || event.repeat) return
-  if (event.target instanceof Element && event.target.closest('.difficulty')) return
+  if (event.target instanceof Element && event.target.closest('.toggle')) return
   event.preventDefault()
   press()
 })
@@ -180,7 +180,7 @@ function frame(now) {
   const dt = lastFrame === null ? 0 : Math.min((now - lastFrame) / 1000, 0.05)
   lastFrame = now
 
-  if (state === 'playing') {
+  if (state === 'running') {
     game.advance(dt)
     if (game.over) showWin()
   }

@@ -5,7 +5,7 @@ import {
   WORLD,
   speedAt,
   jumpWindow,
-  createRun,
+  createGame,
   press,
   step,
   score,
@@ -50,21 +50,21 @@ function rememberPair(id) {
 }
 
 // The pair toggle reuses the site's pill buttons. Picking a pair starts a
-// fresh run with that pair's character and obstacles.
+// fresh game with that pair's character and obstacles.
 const pairButtons = new Map()
 const pairToggle = document.createElement('div')
-pairToggle.className = 'difficulty'
+pairToggle.className = 'toggle'
 pairToggle.setAttribute('role', 'group')
 pairToggle.setAttribute('aria-label', 'Character and obstacles')
 
 for (const pair of PAIRS) {
   const button = document.createElement('button')
   button.type = 'button'
-  button.className = 'difficulty-option'
+  button.className = 'toggle-option'
   button.dataset.pair = pair.id
   button.textContent = PAIR_LABELS[pair.id] ?? pair.name
   button.addEventListener('click', () => {
-    if (pair.id !== run.pair.id) switchPair(pair.id)
+    if (pair.id !== game.pair.id) switchPair(pair.id)
     // Drop focus so the next space press plays the game instead of
     // activating the button again.
     button.blur()
@@ -81,12 +81,12 @@ function markPair(id) {
   }
 }
 
-let run = createRun(initialPairId())
-markPair(run.pair.id)
+let game = createGame(initialPairId())
+markPair(game.pair.id)
 
-let phase = 0 // seconds; drives the run cycle
+let phase = 0 // seconds; drives the leg cycle
 let effects = [] // dust puffs from takeoff and landing
-let passedObstacles = new Set() // obstacles cleared this run, for the checks
+let passedObstacles = new Set() // obstacles cleared this game, for the checks
 let crashedAt = 0
 let frameCarry = 0 // leftover real time, spent one tick at a time
 let lastFrame = null
@@ -97,7 +97,7 @@ function initialPairId() {
 }
 
 function switchPair(id) {
-  run = createRun(id)
+  game = createGame(id)
   rememberPair(id)
   markPair(id)
   effects = []
@@ -113,7 +113,7 @@ function showIntro() {
 function showCrash() {
   overlay.innerHTML = `
     <h2>Crashed! 💥</h2>
-    <p class="big">${score(run)} m</p>
+    <p class="big">${score(game)} m</p>
     <p>Click or press space to play again</p>
   `
   overlay.hidden = false
@@ -121,9 +121,9 @@ function showCrash() {
 
 function pressButton() {
   // Let the crash screen sit for a beat before a stray press clears it.
-  if (run.state === 'over' && performance.now() - crashedAt < 600) return
-  const crashed = run.state === 'over'
-  press(run)
+  if (game.state === 'over' && performance.now() - crashedAt < 600) return
+  const crashed = game.state === 'over'
+  press(game)
   if (crashed) passedObstacles = new Set()
   overlay.hidden = true
 }
@@ -134,7 +134,7 @@ stage.addEventListener('pointerdown', (event) => {
 })
 window.addEventListener('keydown', (event) => {
   if (event.code !== 'Space' || event.repeat) return
-  if (event.target instanceof Element && event.target.closest('.difficulty')) return
+  if (event.target instanceof Element && event.target.closest('.toggle')) return
   event.preventDefault()
   pressButton()
 })
@@ -149,30 +149,30 @@ function frame(now) {
   lastFrame = now
   frameCarry += dt
 
-  const wasRunning = run.state === 'running'
-  const wasAirborne = run.runner.airborne
+  const wasRunning = game.state === 'running'
+  const wasAirborne = game.runner.airborne
 
   // Fixed ticks: the world always advances in 1/60s steps. A stalled tab
   // drops its backlog instead of teleporting the world forward.
   let ticks = 0
   while (frameCarry >= TICK && ticks < 20) {
-    step(run, TICK)
-    if (run.state === 'running') phase += TICK
+    step(game, TICK)
+    if (game.state === 'running') phase += TICK
     frameCarry -= TICK
     ticks++
   }
   if (ticks === 20) frameCarry = 0
 
-  if (wasRunning && run.state === 'over') {
+  if (wasRunning && game.state === 'over') {
     crashedAt = now
     showCrash()
-    puff(WORLD.runnerX + run.pair.runner.width / 2, WORLD.groundY - run.runner.height)
-    puff(WORLD.runnerX + run.pair.runner.width, WORLD.groundY)
+    puff(WORLD.runnerX + game.pair.runner.width / 2, WORLD.groundY - game.runner.height)
+    puff(WORLD.runnerX + game.pair.runner.width, WORLD.groundY)
   } else if (wasRunning) {
-    if (!wasAirborne && run.runner.airborne) {
+    if (!wasAirborne && game.runner.airborne) {
       puff(WORLD.runnerX + 6, WORLD.groundY)
     }
-    if (wasAirborne && !run.runner.airborne) {
+    if (wasAirborne && !game.runner.airborne) {
       puff(WORLD.runnerX + 8, WORLD.groundY)
     }
   }
@@ -181,37 +181,37 @@ function frame(now) {
   effects = effects.filter((effect) => effect.age < 0.35)
 
   draw(now / 1000)
-  scoreEl.textContent = `${score(run)} m`
+  scoreEl.textContent = `${score(game)} m`
   requestAnimationFrame(frame)
 }
 
 // A small handle for the end-to-end checks: they drive this page with real
-// key presses and read the live run to decide when to press.
+// key presses and read the live game to decide when to press.
 
-// Obstacles the current run has fully cleared, counted as they pass so the
+// Obstacles the current game has fully cleared, counted as they pass so the
 // total survives the world's cleanup of old obstacles.
 function countPassed() {
-  for (const obstacle of run.obstacles) {
+  for (const obstacle of game.obstacles) {
     if (obstacle.x + obstacle.width < WORLD.runnerX) passedObstacles.add(obstacle)
   }
   return passedObstacles.size
 }
 
 window.jumprun = {
-  run: () => run,
-  speed: () => (run.state === 'running' ? speedAt(run.distance) : 0),
+  game: () => game,
+  speed: () => (game.state === 'running' ? speedAt(game.distance) : 0),
   world: WORLD,
   // The next obstacle with its safe jump window, in distances ahead of the
   // runner's front edge, so checks can time a real press.
   nextJump: () => {
-    if (run.state !== 'running') return null
-    const obstacle = run.obstacles.find((o) => o.x + o.width > WORLD.runnerX)
+    if (game.state !== 'running') return null
+    const obstacle = game.obstacles.find((o) => o.x + o.width > WORLD.runnerX)
     if (!obstacle) return null
-    const speed = speedAt(run.distance)
-    const window = jumpWindow(speed, obstacle, run.pair.runner.width)
+    const speed = speedAt(game.distance)
+    const window = jumpWindow(speed, obstacle, game.pair.runner.width)
     return {
-      airborne: run.runner.airborne,
-      distance: obstacle.x - (WORLD.runnerX + run.pair.runner.width),
+      airborne: game.runner.airborne,
+      distance: obstacle.x - (WORLD.runnerX + game.pair.runner.width),
       earliest: window.earliest,
       latest: window.latest,
     }
@@ -249,19 +249,19 @@ function draw(time) {
   ctx.lineTo(WIDTH, groundY + 1.5)
   ctx.stroke()
   ctx.fillStyle = '#cbb27f'
-  for (let x = -(run.distance % 90); x < WIDTH; x += 90) {
+  for (let x = -(game.distance % 90); x < WIDTH; x += 90) {
     ctx.beginPath()
     ctx.roundRect(x + 12, groundY + 16, 14, 4, 2)
     ctx.roundRect(x + 46, groundY + 30, 10, 4, 2)
     ctx.fill()
   }
 
-  const art = PAIR_ART[run.pair.id] ?? PAIR_ART.dino
-  const feetY = groundY - run.runner.height
-  for (const obstacle of run.obstacles) {
+  const art = PAIR_ART[game.pair.id] ?? PAIR_ART.dino
+  const feetY = groundY - game.runner.height
+  for (const obstacle of game.obstacles) {
     art.drawObstacle(obstacle.x, obstacle.width, obstacle.height)
   }
-  art.drawRunner(WORLD.runnerX, feetY, run.pair.runner, phase, run.runner.airborne, time)
+  art.drawRunner(WORLD.runnerX, feetY, game.pair.runner, phase, game.runner.airborne, time)
 
   for (const effect of effects) drawPuff(effect)
 }
@@ -306,7 +306,7 @@ function drawPuff(effect) {
 }
 
 // Characters. Each takes the runner's front corner (x, feetY) and draws
-// itself above it: a body, a face, and legs that cycle while the run is
+// itself above it: a body, a face, and legs that cycle while the game is
 // live and tuck while airborne.
 
 function drawDino(x, feetY, _size, phase, airborne, _time) {

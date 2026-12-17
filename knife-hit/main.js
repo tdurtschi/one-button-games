@@ -7,7 +7,7 @@ import {
   angularDistance,
   stickAngle,
   flightTime,
-  createRun,
+  createGame,
   press,
   step,
   score,
@@ -25,7 +25,7 @@ const canvas = document.querySelector('#game')
 const ctx = canvas.getContext('2d')
 const stage = document.querySelector('#stage')
 const overlay = document.querySelector('#overlay')
-const scoreEl = document.querySelector('#score')
+const stageLevelEl = document.querySelector('#stage-level')
 const introOverlayHTML = overlay.innerHTML
 
 const dpr = Math.min(window.devicePixelRatio || 1, 2)
@@ -52,21 +52,21 @@ function rememberTheme(id) {
 }
 
 // The theme toggle reuses the site's pill buttons. Picking a theme starts
-// a fresh run with that target.
+// a fresh game with that target.
 const themeButtons = new Map()
 const themeToggle = document.createElement('div')
-themeToggle.className = 'difficulty'
+themeToggle.className = 'toggle'
 themeToggle.setAttribute('role', 'group')
 themeToggle.setAttribute('aria-label', 'Target theme')
 
 for (const theme of THEMES) {
   const button = document.createElement('button')
   button.type = 'button'
-  button.className = 'difficulty-option'
+  button.className = 'toggle-option'
   button.dataset.theme = theme.id
   button.textContent = THEME_LABELS[theme.id] ?? theme.name
   button.addEventListener('click', () => {
-    if (theme.id !== run.theme.id) switchTheme(theme.id)
+    if (theme.id !== game.theme.id) switchTheme(theme.id)
     // Drop focus so the next space press plays the game instead of
     // activating the button again.
     button.blur()
@@ -74,7 +74,7 @@ for (const theme of THEMES) {
   themeButtons.set(theme.id, button)
   themeToggle.appendChild(button)
 }
-scoreEl.before(themeToggle)
+stageLevelEl.before(themeToggle)
 
 function markTheme(id) {
   for (const [themeId, button] of themeButtons) {
@@ -88,8 +88,8 @@ function initialThemeId() {
   return THEMES.some((theme) => theme.id === stored) ? stored : THEMES[0].id
 }
 
-let run = createRun(initialThemeId())
-markTheme(run.theme.id)
+let game = createGame(initialThemeId())
+markTheme(game.theme.id)
 
 let effects = [] // sparks where a knife bites into the target
 let crashedAt = 0
@@ -97,7 +97,7 @@ let frameCarry = 0 // leftover real time, spent one tick at a time
 let lastFrame = null
 
 function switchTheme(id) {
-  run = createRun(id)
+  game = createGame(id)
   rememberTheme(id)
   markTheme(id)
   effects = []
@@ -112,7 +112,7 @@ function showIntro() {
 function showCrash() {
   overlay.innerHTML = `
     <h2>Knife hit knife! 💥</h2>
-    <p class="big">${score(run)} ${score(run) === 1 ? 'stage' : 'stages'} cleared</p>
+    <p class="big">${score(game)} ${score(game) === 1 ? 'stage' : 'stages'} cleared</p>
     <p>Click or press space to play again</p>
   `
   overlay.hidden = false
@@ -120,8 +120,8 @@ function showCrash() {
 
 function pressButton() {
   // Let the crash screen sit for a beat before a stray press clears it.
-  if (run.state === 'over' && performance.now() - crashedAt < 600) return
-  press(run)
+  if (game.state === 'over' && performance.now() - crashedAt < 600) return
+  press(game)
   overlay.hidden = true
 }
 
@@ -131,14 +131,14 @@ stage.addEventListener('pointerdown', (event) => {
 })
 window.addEventListener('keydown', (event) => {
   if (event.code !== 'Space' || event.repeat) return
-  if (event.target instanceof Element && event.target.closest('.difficulty')) return
+  if (event.target instanceof Element && event.target.closest('.toggle')) return
   event.preventDefault()
   pressButton()
 })
 
 // Sparks where a knife bites the rim.
 function spark(angle) {
-  const rad = ((angle + run.rotation) * Math.PI) / 180
+  const rad = ((angle + game.rotation) * Math.PI) / 180
   const x = WORLD.targetX + Math.cos(rad) * WORLD.targetRadius
   const y = WORLD.targetY + Math.sin(rad) * WORLD.targetRadius
   for (let i = 0; i < 6; i++) {
@@ -152,49 +152,49 @@ function frame(now) {
   lastFrame = now
   frameCarry += dt
 
-  const wasRunning = run.state === 'running'
-  const stuckBefore = run.stuck.length
-  const clearedBefore = run.cleared
+  const wasRunning = game.state === 'running'
+  const stuckBefore = game.stuck.length
+  const clearedBefore = game.cleared
 
   // Fixed ticks: the world always advances in 1/60s steps. A stalled tab
   // drops its backlog instead of teleporting the world forward.
   let ticks = 0
   while (frameCarry >= TICK && ticks < 20) {
-    step(run, TICK)
+    step(game, TICK)
     frameCarry -= TICK
     ticks++
   }
   if (ticks === 20) frameCarry = 0
 
-  if (wasRunning && run.state === 'over') {
+  if (wasRunning && game.state === 'over') {
     crashedAt = now
     showCrash()
-  } else if (run.stuck.length > stuckBefore) {
-    spark(run.stuck[run.stuck.length - 1].angle)
-  } else if (run.cleared > clearedBefore) {
+  } else if (game.stuck.length > stuckBefore) {
+    spark(game.stuck[game.stuck.length - 1].angle)
+  } else if (game.cleared > clearedBefore) {
     // A stage clear swaps in fresh pre-stuck knives; mark the new target.
-    for (const knife of run.stuck) spark(knife.angle)
+    for (const knife of game.stuck) spark(knife.angle)
   }
 
   for (const effect of effects) effect.age += dt
   effects = effects.filter((effect) => effect.age < 0.3)
 
   draw()
-  scoreEl.textContent = `Stage ${run.stage}`
+  stageLevelEl.textContent = `Stage ${game.stage}`
   requestAnimationFrame(frame)
 }
 
 // A small handle for the end-to-end checks: they drive this page with real
-// key presses and read the live run to decide when to press.
+// key presses and read the live game to decide when to press.
 window.knifehit = {
-  run: () => run,
+  game: () => game,
   world: WORLD,
   flightTime: flightTime(),
   // Where the next knife would stick if thrown right now.
-  predictedImpact: () => stickAngle(run.rotation + run.speed * run.direction * flightTime()),
+  predictedImpact: () => stickAngle(game.rotation + game.speed * game.direction * flightTime()),
   // The middle of the widest empty arc between stuck knives.
   widestGapAngle: () => {
-    const angles = run.stuck.map((knife) => knife.angle).sort((a, b) => a - b)
+    const angles = game.stuck.map((knife) => knife.angle).sort((a, b) => a - b)
     if (angles.length === 0) return 0
     let best = { start: angles[angles.length - 1] - 360, width: 0 }
     for (let i = 0; i < angles.length; i++) {
@@ -222,14 +222,14 @@ function draw() {
 
   drawTarget()
 
-  for (const knife of run.stuck) drawStuckKnife(knife.angle + run.rotation)
+  for (const knife of game.stuck) drawStuckKnife(knife.angle + game.rotation)
 
-  if (run.flight) {
+  if (game.flight) {
     ctx.save()
-    ctx.translate(WORLD.targetX, run.flight.y)
+    ctx.translate(WORLD.targetX, game.flight.y)
     drawKnife()
     ctx.restore()
-  } else if (run.state !== 'over' && run.knivesLeft > 0) {
+  } else if (game.state !== 'over' && game.knivesLeft > 0) {
     ctx.save()
     ctx.translate(WORLD.targetX, WORLD.knifeY)
     drawKnife()
@@ -237,7 +237,7 @@ function draw() {
   }
 
   // The knives still in hand, queued at the bottom left.
-  for (let i = 0; i < run.knivesLeft; i++) {
+  for (let i = 0; i < game.knivesLeft; i++) {
     ctx.save()
     ctx.translate(26 + i * 17, 598)
     ctx.scale(0.36, 0.36)
@@ -303,8 +303,8 @@ function drawSpark(effect) {
 function drawTarget() {
   ctx.save()
   ctx.translate(WORLD.targetX, WORLD.targetY)
-  ctx.rotate((run.rotation * Math.PI) / 180)
-  const art = THEME_ART[run.theme.id] ?? THEME_ART.log
+  ctx.rotate((game.rotation * Math.PI) / 180)
+  const art = THEME_ART[game.theme.id] ?? THEME_ART.log
   art()
   ctx.strokeStyle = '#2b2b33'
   ctx.lineWidth = 3

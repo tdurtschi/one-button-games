@@ -1,7 +1,8 @@
 // Flap domain logic. No rendering or input here.
 //
-// The flyer holds a fixed spot near the left edge while obstacle pairs
-// scroll past. One press starts a waiting run, flaps a live one, and
+// The flyer holds a fixed spot near the left edge while gates scroll
+// past. A gate is two obstacles with a gap between them. One press starts
+// a waiting game, flaps a live one, and
 // restarts a crashed one. Each press kicks the flyer upward; gravity pulls
 // it back down. Speed rises with the distance flown, very gradually.
 //
@@ -9,9 +10,9 @@
 // `flapApex()` pixels, so each gap is tall enough for a full flap arc plus
 // the flyer's body and a tick of falling grace. Consecutive gap centres
 // shift by at most `SPAWN.maxShift`, and the spawner keeps enough space
-// between pairs to climb that shift at a player's flap pace and settle
-// onto the new line, measured at the speed the next pair arrives with.
-// The tests play whole runs with bots that aim at the centre and both
+// between gates to climb that shift at a player's flap pace and settle
+// onto the new line, measured at the speed the next gate arrives with.
+// The tests play whole games with bots that aim at the centre and both
 // edges of every gap to prove the rule holds end to end.
 
 // Character and obstacle pairs for the toggle.
@@ -44,7 +45,7 @@ export function pairFor(id) {
   return PAIRS.find((pair) => pair.id === id) ?? PAIRS[0]
 }
 
-// The world is one screen tall. The flyer keeps its spot; pairs enter past
+// The world is one screen tall. The flyer keeps its spot; gates enter past
 // the right edge and scroll left. The ceiling is y = 0, the ground below.
 export const WORLD = {
   width: 800,
@@ -63,7 +64,7 @@ export const SPEED = { start: 190, rampPerUnit: 0.005, max: 400 }
 // `maxShift` caps how far consecutive gap centres move apart. `climbRate`
 // is a conservative player's climb speed in pixels per second. `fairness`
 // counts flap cycles of settling time after that climb, and `min` keeps
-// early pairs from clumping at slow speeds.
+// early gates from clumping at slow speeds.
 export const SPAWN = { maxShift: 130, climbRate: 250, fairness: 1.8, min: 280 }
 
 // How high one flap rises, and how long a full up-and-down flap takes.
@@ -87,7 +88,7 @@ export function gapRange(pair) {
   return { min: half + 24, max: WORLD.groundY - half - 24 }
 }
 
-export function createRun(pairId, { random = Math.random } = {}) {
+export function createGame(pairId, { random = Math.random } = {}) {
   return {
     pair: pairFor(pairId),
     state: 'ready', // ready | running | over
@@ -101,115 +102,115 @@ export function createRun(pairId, { random = Math.random } = {}) {
   }
 }
 
-// Each fully cleared pair scores one point.
-export function score(run) {
-  return run.cleared
+// Each fully cleared gate scores one point.
+export function score(game) {
+  return game.cleared
 }
 
-// The one button. It starts a waiting run with a flap, flaps a running
+// The one button. It starts a waiting game with a flap, flaps a running
 // one, and restarts a crashed one.
-export function press(run) {
-  if (run.state === 'ready') {
-    run.state = 'running'
-    run.flyer.vy = -PHYSICS.flapVelocity
+export function press(game) {
+  if (game.state === 'ready') {
+    game.state = 'running'
+    game.flyer.vy = -PHYSICS.flapVelocity
     return
   }
-  if (run.state === 'over') {
-    const { pair, random } = run
-    Object.assign(run, createRun(pair.id, { random }), { state: 'running' })
-    run.flyer.vy = -PHYSICS.flapVelocity
+  if (game.state === 'over') {
+    const { pair, random } = game
+    Object.assign(game, createGame(pair.id, { random }), { state: 'running' })
+    game.flyer.vy = -PHYSICS.flapVelocity
     return
   }
-  run.flyer.vy = -PHYSICS.flapVelocity
+  game.flyer.vy = -PHYSICS.flapVelocity
 }
 
-// The speed a pair will carry when its leading edge reaches the flyer,
+// The speed a gate will carry when its leading edge reaches the flyer,
 // a little above the speed it spawns with.
-function arrivalSpeed(run, spawnDistance) {
-  const travel = WORLD.spawnX - (WORLD.flyerX + run.pair.flyer.width)
+function arrivalSpeed(game, spawnDistance) {
+  const travel = WORLD.spawnX - (WORLD.flyerX + game.pair.flyer.width)
   return speedAt(spawnDistance + travel)
 }
 
-// Where the spawner places the next pair: far enough after this one that
+// Where the spawner places the next gate: far enough after this one that
 // a player can climb the full gap shift at a steady flap pace and still
 // settle onto the new line before it arrives. The arrival speed depends
 // on the answer, so the same equation is walked a few times; it converges
 // at once because the ramp is tiny. A little random extra space breaks up
 // the rhythm without ever making the gap tighter.
-function scheduleNextSpawn(run, spawnDistance, obstacle) {
+function scheduleNextSpawn(game, spawnDistance, obstacle) {
   let next = spawnDistance + obstacle.width + SPAWN.min
   for (let attempt = 0; attempt < 3; attempt++) {
-    const cycles = SPAWN.fairness * (1 + run.random() * 0.5)
+    const cycles = SPAWN.fairness * (1 + game.random() * 0.5)
     const seconds = SPAWN.maxShift / SPAWN.climbRate + cycles * flapCycle()
-    const gap = Math.max(SPAWN.min, Math.ceil(seconds * arrivalSpeed(run, next)))
+    const gap = Math.max(SPAWN.min, Math.ceil(seconds * arrivalSpeed(game, next)))
     next = spawnDistance + obstacle.width + gap
   }
   return next
 }
 
-// Advance the world by dt seconds. A run only moves while it is live.
-export function step(run, dt) {
-  if (run.state !== 'running') return
+// Advance the world by dt seconds. A game only moves while it is live.
+export function step(game, dt) {
+  if (game.state !== 'running') return
 
-  const speed = speedAt(run.distance)
-  run.distance += speed * dt
+  const speed = speedAt(game.distance)
+  game.distance += speed * dt
 
   // The flyer: a flap kicks it up, gravity pulls it back down.
-  run.flyer.vy += PHYSICS.gravity * dt
-  run.flyer.y += run.flyer.vy * dt
+  game.flyer.vy += PHYSICS.gravity * dt
+  game.flyer.y += game.flyer.vy * dt
 
-  // The world scrolls. Pairs travel together and keep their spacing.
-  for (const obstacle of run.obstacles) obstacle.x -= speed * dt
-  run.obstacles = run.obstacles.filter((obstacle) => obstacle.x + obstacle.width > -60)
+  // The world scrolls. Gates travel together and keep their spacing.
+  for (const obstacle of game.obstacles) obstacle.x -= speed * dt
+  game.obstacles = game.obstacles.filter((obstacle) => obstacle.x + obstacle.width > -60)
 
-  // Spawn every pair the run has scheduled, then schedule the next. Each
+  // Spawn every gate the game has scheduled, then schedule the next. Each
   // gap centre stays within SPAWN.maxShift of the one before it.
-  while (run.distance >= run.nextSpawnDistance) {
-    const widths = run.pair.obstacleWidths
-    const width = widths[Math.floor(run.random() * widths.length)]
-    const { min, max } = gapRange(run.pair)
+  while (game.distance >= game.nextSpawnDistance) {
+    const widths = game.pair.obstacleWidths
+    const width = widths[Math.floor(game.random() * widths.length)]
+    const { min, max } = gapRange(game.pair)
     const gapY =
-      run.lastGapY === null
-        ? min + run.random() * (max - min)
-        : Math.min(max, Math.max(min, run.lastGapY + (run.random() * 2 - 1) * SPAWN.maxShift))
-    const overshoot = run.distance - run.nextSpawnDistance
+      game.lastGapY === null
+        ? min + game.random() * (max - min)
+        : Math.min(max, Math.max(min, game.lastGapY + (game.random() * 2 - 1) * SPAWN.maxShift))
+    const overshoot = game.distance - game.nextSpawnDistance
     const obstacle = {
       x: WORLD.spawnX - overshoot,
       width,
       gapY,
-      gapHeight: run.pair.gapHeight,
+      gapHeight: game.pair.gapHeight,
       passed: false,
     }
-    run.obstacles.push(obstacle)
-    run.lastGapY = gapY
-    run.nextSpawnDistance = scheduleNextSpawn(run, run.nextSpawnDistance, obstacle)
+    game.obstacles.push(obstacle)
+    game.lastGapY = gapY
+    game.nextSpawnDistance = scheduleNextSpawn(game, game.nextSpawnDistance, obstacle)
   }
 
-  // Each pair the flyer has fully cleared scores once.
-  for (const obstacle of run.obstacles) {
+  // Each gate the flyer has fully cleared scores once.
+  for (const obstacle of game.obstacles) {
     if (!obstacle.passed && obstacle.x + obstacle.width < WORLD.flyerX) {
       obstacle.passed = true
-      run.cleared++
+      game.cleared++
     }
   }
 
-  // A crash is touching the ceiling, the ground, or either half of a pair
-  // while overlapping it.
-  const half = run.pair.flyer.height / 2
-  const top = run.flyer.y - half
-  const bottom = run.flyer.y + half
+  // A crash is touching the ceiling, the ground, or either obstacle of a
+  // gate while overlapping it.
+  const half = game.pair.flyer.height / 2
+  const top = game.flyer.y - half
+  const bottom = game.flyer.y + half
   if (top <= 0 || bottom >= WORLD.groundY) {
-    run.flyer.y = Math.min(WORLD.groundY - half, Math.max(half, run.flyer.y))
-    run.state = 'over'
+    game.flyer.y = Math.min(WORLD.groundY - half, Math.max(half, game.flyer.y))
+    game.state = 'over'
     return
   }
-  const front = WORLD.flyerX + run.pair.flyer.width
-  for (const obstacle of run.obstacles) {
+  const front = WORLD.flyerX + game.pair.flyer.width
+  for (const obstacle of game.obstacles) {
     if (obstacle.x < front && obstacle.x + obstacle.width > WORLD.flyerX) {
       const gapTop = obstacle.gapY - obstacle.gapHeight / 2
       const gapBottom = obstacle.gapY + obstacle.gapHeight / 2
       if (top < gapTop || bottom > gapBottom) {
-        run.state = 'over'
+        game.state = 'over'
         return
       }
     }

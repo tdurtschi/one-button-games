@@ -14,7 +14,7 @@ import {
   knivesFor,
   preCountFor,
   stagePlan,
-  createRun,
+  createGame,
   press,
   step,
   score,
@@ -52,26 +52,26 @@ function safestAngle(stuck) {
 // Throw one knife at the chosen local angle. The bot waits until the
 // predicted impact angle (the target keeps spinning during the flight)
 // sits within one tick of the aim, then presses for real.
-function throwAt(run, desired) {
-  const omega = run.speed * run.direction
+function throwAt(game, desired) {
+  const omega = game.speed * game.direction
   let guard = 0
-  while (run.state === 'running' && guard++ < 2000) {
-    const predicted = stickAngle(run.rotation + omega * flightTime())
+  while (game.state === 'running' && guard++ < 2000) {
+    const predicted = stickAngle(game.rotation + omega * flightTime())
     if (angularDistance(predicted, desired) <= Math.abs(omega) * DT) {
-      press(run)
+      press(game)
       break
     }
-    step(run, DT)
+    step(game, DT)
   }
-  while (run.flight && run.state === 'running') step(run, DT)
+  while (game.flight && game.state === 'running') step(game, DT)
 }
 
-function playSafe(run, stages) {
+function playSafe(game, stages) {
   let guard = 0
-  while (run.state === 'running' && run.cleared < stages && guard++ < 200) {
-    throwAt(run, safestAngle(run.stuck))
+  while (game.state === 'running' && game.cleared < stages && guard++ < 200) {
+    throwAt(game, safestAngle(game.stuck))
   }
-  return run
+  return game
 }
 
 test('the game ships at least three target themes', () => {
@@ -112,118 +112,118 @@ test('a knife from below sticks at the bottom of the target, minus its spin', ()
   assert.equal(stickAngle(-90), 180)
 })
 
-test('a press starts a waiting run, and the world only spins while live', () => {
-  const run = createRun('log', { random: seededRandom(1) })
-  assert.equal(run.state, 'ready')
-  step(run, DT)
-  assert.equal(run.rotation, 0)
-  press(run)
-  assert.equal(run.state, 'running')
-  step(run, DT)
-  assertClose(run.rotation, run.speed * DT, 1e-9, 'one tick of spin')
+test('a press starts a waiting game, and the world only spins while live', () => {
+  const game = createGame('log', { random: seededRandom(1) })
+  assert.equal(game.state, 'ready')
+  step(game, DT)
+  assert.equal(game.rotation, 0)
+  press(game)
+  assert.equal(game.state, 'running')
+  step(game, DT)
+  assertClose(game.rotation, game.speed * DT, 1e-9, 'one tick of spin')
 })
 
 test('a thrown knife flies up and sticks where the target was at impact', () => {
-  const run = createRun('log', { random: seededRandom(1) })
-  press(run)
-  press(run)
-  assert.ok(run.flight, 'the second press throws a knife')
-  assert.equal(run.flight.y, WORLD.knifeY)
+  const game = createGame('log', { random: seededRandom(1) })
+  press(game)
+  press(game)
+  assert.ok(game.flight, 'the second press throws a knife')
+  assert.equal(game.flight.y, WORLD.knifeY)
 
   // The target spins during the flight, so the stick angle must account
   // for the rotation at impact, not at the press.
-  const expected = stickAngle(run.speed * run.direction * flightTime())
+  const expected = stickAngle(game.speed * game.direction * flightTime())
   let ticks = 0
-  while (run.flight && ticks++ < 120) step(run, DT)
-  assert.equal(run.flight, null, 'the knife lands')
-  assert.equal(run.stuck.length, 1)
-  assertClose(angularDistance(run.stuck[0].angle, expected), 0, 0.5, 'stick angle at impact')
+  while (game.flight && ticks++ < 120) step(game, DT)
+  assert.equal(game.flight, null, 'the knife lands')
+  assert.equal(game.stuck.length, 1)
+  assertClose(angularDistance(game.stuck[0].angle, expected), 0, 0.5, 'stick angle at impact')
   assertClose(ticks * DT, flightTime(), DT, 'flight lasts the promised time')
 })
 
 test('a press while a knife is in flight does nothing', () => {
-  const run = createRun('log', { random: seededRandom(1) })
-  press(run)
-  press(run)
-  const left = run.knivesLeft
-  press(run)
-  assert.equal(run.knivesLeft, left, 'no second knife leaves the hand')
-  step(run, DT)
-  press(run)
-  assert.equal(run.knivesLeft, left, 'still only one knife in the air')
+  const game = createGame('log', { random: seededRandom(1) })
+  press(game)
+  press(game)
+  const left = game.knivesLeft
+  press(game)
+  assert.equal(game.knivesLeft, left, 'no second knife leaves the hand')
+  step(game, DT)
+  press(game)
+  assert.equal(game.knivesLeft, left, 'still only one knife in the air')
 })
 
-// Aim the run so the next knife lands at a chosen local angle.
-function aimRun(run, desired) {
-  const omega = run.speed * run.direction
-  run.rotation = normalizeAngle(90 - desired - omega * flightTime())
+// Aim the game so the next knife lands at a chosen local angle.
+function aimGame(game, desired) {
+  const omega = game.speed * game.direction
+  game.rotation = normalizeAngle(90 - desired - omega * flightTime())
 }
 
-function throwAndWait(run) {
-  press(run)
+function throwAndWait(game) {
+  press(game)
   let guard = 0
-  while (run.flight && guard++ < 120) step(run, DT)
+  while (game.flight && guard++ < 120) step(game, DT)
 }
 
-test('landing on a stuck knife ends the run', () => {
-  const run = createRun('log', { random: seededRandom(1) })
-  press(run)
-  run.stuck = [{ angle: 200 }]
-  aimRun(run, 200)
-  throwAndWait(run)
-  assert.equal(run.state, 'over')
+test('landing on a stuck knife ends the game', () => {
+  const game = createGame('log', { random: seededRandom(1) })
+  press(game)
+  game.stuck = [{ angle: 200 }]
+  aimGame(game, 200)
+  throwAndWait(game)
+  assert.equal(game.state, 'over')
 })
 
 test('the collision tolerance works at the wrap-around', () => {
-  const run = createRun('log', { random: seededRandom(1) })
-  press(run)
-  run.stuck = [{ angle: 359 }]
-  aimRun(run, 1) // 2° apart, well inside the tolerance
-  throwAndWait(run)
-  assert.equal(run.state, 'over', '359° and 1° are neighbours, not opposites')
+  const game = createGame('log', { random: seededRandom(1) })
+  press(game)
+  game.stuck = [{ angle: 359 }]
+  aimGame(game, 1) // 2° apart, well inside the tolerance
+  throwAndWait(game)
+  assert.equal(game.state, 'over', '359° and 1° are neighbours, not opposites')
 })
 
 test('a knife just outside the tolerance sticks', () => {
-  const run = createRun('log', { random: seededRandom(1) })
-  press(run)
-  run.stuck = [{ angle: 0 }]
-  aimRun(run, TUNING.tolerance + 2)
-  throwAndWait(run)
-  assert.equal(run.state, 'running')
-  assert.equal(run.stuck.length, 2)
+  const game = createGame('log', { random: seededRandom(1) })
+  press(game)
+  game.stuck = [{ angle: 0 }]
+  aimGame(game, TUNING.tolerance + 2)
+  throwAndWait(game)
+  assert.equal(game.state, 'running')
+  assert.equal(game.stuck.length, 2)
 })
 
-test('a knife just inside the tolerance ends the run', () => {
-  const run = createRun('log', { random: seededRandom(1) })
-  press(run)
-  run.stuck = [{ angle: 0 }]
-  aimRun(run, TUNING.tolerance - 2)
-  throwAndWait(run)
-  assert.equal(run.state, 'over')
+test('a knife just inside the tolerance ends the game', () => {
+  const game = createGame('log', { random: seededRandom(1) })
+  press(game)
+  game.stuck = [{ angle: 0 }]
+  aimGame(game, TUNING.tolerance - 2)
+  throwAndWait(game)
+  assert.equal(game.state, 'over')
 })
 
 test('pre-stuck knives collide too', () => {
-  const run = createRun('log', { random: seededRandom(1) })
-  press(run)
-  run.stuck = [{ angle: 123, pre: true }]
-  aimRun(run, 123)
-  throwAndWait(run)
-  assert.equal(run.state, 'over')
+  const game = createGame('log', { random: seededRandom(1) })
+  press(game)
+  game.stuck = [{ angle: 123, pre: true }]
+  aimGame(game, 123)
+  throwAndWait(game)
+  assert.equal(game.state, 'over')
 })
 
-test('one press after a crash restarts a fresh run on the same theme', () => {
-  const run = createRun('apple', { random: seededRandom(1) })
-  press(run)
-  run.stuck = [{ angle: 50 }]
-  aimRun(run, 50)
-  throwAndWait(run)
-  assert.equal(run.state, 'over')
-  press(run)
-  assert.equal(run.state, 'running')
-  assert.equal(run.stage, 1)
-  assert.equal(score(run), 0)
-  assert.equal(run.theme.id, 'apple')
-  assert.equal(run.stuck.length, preCountFor(1))
+test('one press after a crash restarts a fresh game on the same theme', () => {
+  const game = createGame('apple', { random: seededRandom(1) })
+  press(game)
+  game.stuck = [{ angle: 50 }]
+  aimGame(game, 50)
+  throwAndWait(game)
+  assert.equal(game.state, 'over')
+  press(game)
+  assert.equal(game.state, 'running')
+  assert.equal(game.stage, 1)
+  assert.equal(score(game), 0)
+  assert.equal(game.theme.id, 'apple')
+  assert.equal(game.stuck.length, preCountFor(1))
 })
 
 test('later stages spin faster, up to a cap', () => {
@@ -259,18 +259,18 @@ test('early stages always spin one way; later ones may reverse', () => {
   assert.deepEqual([...directions].sort(), [-1, 1], 'both spin directions occur')
 })
 
-test('clearing a stage advances the run and sets up the next stage', () => {
-  const run = createRun('log', { random: seededRandom(3) })
-  press(run)
-  playSafe(run, 1)
-  assert.equal(run.state, 'running')
-  assert.equal(run.cleared, 1)
-  assert.equal(score(run), 1)
-  assert.equal(run.stage, 2)
-  assert.equal(run.knivesLeft, knivesFor(2))
-  assert.equal(run.stuck.length, preCountFor(2))
-  assert.equal(run.speed, speedFor(2))
-  assert.ok(run.speed > speedFor(1), 'the next stage spins faster')
+test('clearing a stage advances the game and sets up the next stage', () => {
+  const game = createGame('log', { random: seededRandom(3) })
+  press(game)
+  playSafe(game, 1)
+  assert.equal(game.state, 'running')
+  assert.equal(game.cleared, 1)
+  assert.equal(score(game), 1)
+  assert.equal(game.stage, 2)
+  assert.equal(game.knivesLeft, knivesFor(2))
+  assert.equal(game.stuck.length, preCountFor(2))
+  assert.equal(game.speed, speedFor(2))
+  assert.ok(game.speed > speedFor(1), 'the next stage spins faster')
 })
 
 // Fairness, by construction: sort the pre-stuck knives and measure the
@@ -318,11 +318,11 @@ test('every stage leaves room for every knife the player must throw', () => {
 test('a bot aiming at the widest gap clears 15 stages on every theme', () => {
   for (const theme of THEMES) {
     for (const seed of [1, 7, 42]) {
-      const run = createRun(theme.id, { random: seededRandom(seed) })
-      press(run)
-      playSafe(run, 15)
-      assert.equal(run.state, 'running', `${theme.id} seed ${seed} died on stage ${run.stage}`)
-      assert.ok(run.cleared >= 15, `${theme.id} seed ${seed} cleared ${run.cleared}`)
+      const game = createGame(theme.id, { random: seededRandom(seed) })
+      press(game)
+      playSafe(game, 15)
+      assert.equal(game.state, 'running', `${theme.id} seed ${seed} died on stage ${game.stage}`)
+      assert.ok(game.cleared >= 15, `${theme.id} seed ${seed} cleared ${game.cleared}`)
     }
   }
 })

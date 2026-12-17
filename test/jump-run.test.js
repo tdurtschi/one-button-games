@@ -11,7 +11,7 @@ import {
   jumpTimes,
   jumpWindow,
   speedAt,
-  createRun,
+  createGame,
   press,
   step,
   score,
@@ -29,38 +29,38 @@ function seededRandom(seed) {
 }
 
 // Distance from the runner's front edge to an obstacle's leading edge.
-function distanceAhead(run, obstacle) {
-  return obstacle.x - (WORLD.runnerX + run.pair.runner.width)
+function distanceAhead(game, obstacle) {
+  return obstacle.x - (WORLD.runnerX + game.pair.runner.width)
 }
 
 // The first obstacle the runner has not passed yet.
-function nextObstacle(run) {
-  return run.obstacles.find((obstacle) => obstacle.x + obstacle.width > WORLD.runnerX)
+function nextObstacle(game) {
+  return game.obstacles.find((obstacle) => obstacle.x + obstacle.width > WORLD.runnerX)
 }
 
-// Play a whole run with a bot. The bot jumps the moment an obstacle's safe
+// Play a whole game with a bot. The bot jumps the moment an obstacle's safe
 // jump window opens at the chosen edge: 'first' jumps as early as the arc
 // allows, 'last' waits for the final safe moment. The simulated arc runs a
 // hair below the closed-form one, so both edges keep two ticks of grace;
 // the window test guarantees the window is wider than that.
-function playRun(pair, seed, edge, targetDistance) {
-  const run = createRun(pair.id, { random: seededRandom(seed) })
-  press(run)
-  while (run.state === 'running' && run.distance < targetDistance) {
-    const obstacle = nextObstacle(run)
-    if (obstacle && !run.runner.airborne) {
-      const speed = speedAt(run.distance)
+function playGame(pair, seed, edge, targetDistance) {
+  const game = createGame(pair.id, { random: seededRandom(seed) })
+  press(game)
+  while (game.state === 'running' && game.distance < targetDistance) {
+    const obstacle = nextObstacle(game)
+    if (obstacle && !game.runner.airborne) {
+      const speed = speedAt(game.distance)
       const window = jumpWindow(speed, obstacle, pair.runner.width)
       const edgeDistance =
         edge === 'first' ? window.latest - 2 * speed * DT : window.earliest + 2 * speed * DT
-      if (distanceAhead(run, obstacle) <= edgeDistance) press(run)
+      if (distanceAhead(game, obstacle) <= edgeDistance) press(game)
     }
-    step(run, DT)
+    step(game, DT)
   }
-  return run
+  return game
 }
 
-// Distance to cover before the speed ramp is exhausted and the run has
+// Distance to cover before the speed ramp is exhausted and the game has
 // played at the cap for a while.
 const distancePastCap = () => (SPEED.max - SPEED.start) / SPEED.rampPerUnit + 10000
 
@@ -86,72 +86,72 @@ test('an unknown pair id falls back to the first pair', () => {
   assert.equal(pairFor(null).id, PAIRS[0].id)
 })
 
-test('a new run waits for a press before anything moves', () => {
-  const run = createRun(PAIRS[0].id, { random: seededRandom(1) })
-  assert.equal(run.state, 'ready')
-  assert.equal(run.distance, 0)
-  assert.equal(run.obstacles.length, 0)
-  assert.equal(run.runner.height, 0)
-  assert.equal(run.runner.airborne, false)
-  step(run, 1)
-  assert.equal(run.state, 'ready')
-  assert.equal(run.distance, 0)
-  assert.equal(run.obstacles.length, 0)
+test('a new game waits for a press before anything moves', () => {
+  const game = createGame(PAIRS[0].id, { random: seededRandom(1) })
+  assert.equal(game.state, 'ready')
+  assert.equal(game.distance, 0)
+  assert.equal(game.obstacles.length, 0)
+  assert.equal(game.runner.height, 0)
+  assert.equal(game.runner.airborne, false)
+  step(game, 1)
+  assert.equal(game.state, 'ready')
+  assert.equal(game.distance, 0)
+  assert.equal(game.obstacles.length, 0)
 })
 
-test('the button starts the run, and each later press jumps', () => {
-  const run = createRun(PAIRS[0].id, { random: seededRandom(1) })
-  press(run)
-  assert.equal(run.state, 'running')
-  step(run, DT)
-  assert.ok(run.obstacles.length >= 1, 'the first obstacle should be on its way')
+test('the button starts the game, and each later press jumps', () => {
+  const game = createGame(PAIRS[0].id, { random: seededRandom(1) })
+  press(game)
+  assert.equal(game.state, 'running')
+  step(game, DT)
+  assert.ok(game.obstacles.length >= 1, 'the first obstacle should be on its way')
 
-  press(run)
-  assert.equal(run.runner.airborne, true)
-  const before = run.runner.height
-  step(run, DT)
-  assert.ok(run.runner.height > before, 'the runner should rise after a jump')
+  press(game)
+  assert.equal(game.runner.airborne, true)
+  const before = game.runner.height
+  step(game, DT)
+  assert.ok(game.runner.height > before, 'the runner should rise after a jump')
 })
 
 test('a press while airborne does not jump again', () => {
-  const run = createRun(PAIRS[0].id, { random: seededRandom(1) })
-  press(run)
-  step(run, DT)
-  press(run)
-  assert.equal(run.runner.airborne, true)
-  const vy = run.runner.vy
-  press(run)
-  assert.equal(run.runner.vy, vy)
-  assert.equal(run.runner.airborne, true)
+  const game = createGame(PAIRS[0].id, { random: seededRandom(1) })
+  press(game)
+  step(game, DT)
+  press(game)
+  assert.equal(game.runner.airborne, true)
+  const vy = game.runner.vy
+  press(game)
+  assert.equal(game.runner.vy, vy)
+  assert.equal(game.runner.airborne, true)
 })
 
 test('gravity brings the runner back down without sinking past the ground', () => {
-  const run = createRun(PAIRS[0].id, { random: seededRandom(1) })
-  press(run)
-  step(run, DT)
-  press(run)
-  assert.equal(run.runner.airborne, true, 'the jump should be under way')
-  let lowest = run.runner.height
-  for (let i = 0; i < 120 && run.runner.airborne; i++) {
-    step(run, DT)
-    lowest = Math.min(lowest, run.runner.height)
+  const game = createGame(PAIRS[0].id, { random: seededRandom(1) })
+  press(game)
+  step(game, DT)
+  press(game)
+  assert.equal(game.runner.airborne, true, 'the jump should be under way')
+  let lowest = game.runner.height
+  for (let i = 0; i < 120 && game.runner.airborne; i++) {
+    step(game, DT)
+    lowest = Math.min(lowest, game.runner.height)
   }
-  assert.equal(run.runner.airborne, false, 'the runner should have landed')
-  assert.equal(run.runner.height, 0)
+  assert.equal(game.runner.airborne, false, 'the runner should have landed')
+  assert.equal(game.runner.height, 0)
   assert.ok(lowest >= 0, 'the runner sank below the ground')
 })
 
 test('obstacles scroll toward the runner and the score climbs with distance', () => {
-  const run = createRun(PAIRS[0].id, { random: seededRandom(3) })
-  press(run)
-  step(run, DT)
-  assert.ok(run.obstacles.length >= 1, 'the first obstacle should have spawned')
-  const obstacle = run.obstacles[0]
-  for (let i = 0; i < 60; i++) step(run, DT)
+  const game = createGame(PAIRS[0].id, { random: seededRandom(3) })
+  press(game)
+  step(game, DT)
+  assert.ok(game.obstacles.length >= 1, 'the first obstacle should have spawned')
+  const obstacle = game.obstacles[0]
+  for (let i = 0; i < 60; i++) step(game, DT)
   assert.ok(obstacle.x < WORLD.spawnX, 'the obstacle should have moved left')
-  assert.ok(run.distance > 0)
-  assert.equal(score(run), Math.floor(run.distance / 10))
-  assert.ok(score(run) > 0)
+  assert.ok(game.distance > 0)
+  assert.equal(score(game), Math.floor(game.distance / 10))
+  assert.ok(score(game) > 0)
 })
 
 test('speed rises gradually with distance and stops at its cap', () => {
@@ -160,42 +160,42 @@ test('speed rises gradually with distance and stops at its cap', () => {
   assert.ok(speedAt(1000) - speedAt(0) <= 12, 'the ramp should be very gradual')
   assert.equal(speedAt(Number.MAX_SAFE_INTEGER), SPEED.max)
   const distanceToCap = (SPEED.max - SPEED.start) / SPEED.rampPerUnit
-  assert.ok(distanceToCap > 30000, 'reaching top speed should take a long run')
+  assert.ok(distanceToCap > 30000, 'reaching top speed should take a long game')
 })
 
-test('running into an obstacle ends the run and freezes the world', () => {
-  const run = createRun(PAIRS[0].id, { random: seededRandom(1) })
-  press(run)
-  run.obstacles.push({ x: WORLD.runnerX + 4, width: 16, height: 34 })
-  step(run, DT)
-  assert.equal(run.state, 'over')
-  const distance = run.distance
-  step(run, DT)
-  assert.equal(run.distance, distance, 'the world should be frozen after a crash')
+test('running into an obstacle ends the game and freezes the world', () => {
+  const game = createGame(PAIRS[0].id, { random: seededRandom(1) })
+  press(game)
+  game.obstacles.push({ x: WORLD.runnerX + 4, width: 16, height: 34 })
+  step(game, DT)
+  assert.equal(game.state, 'over')
+  const distance = game.distance
+  step(game, DT)
+  assert.equal(game.distance, distance, 'the world should be frozen after a crash')
 })
 
-test('a press after a crash starts a fresh run', () => {
-  const run = createRun(PAIRS[0].id, { random: seededRandom(1) })
-  press(run)
-  run.obstacles.push({ x: WORLD.runnerX + 4, width: 16, height: 34 })
-  step(run, DT)
-  assert.equal(run.state, 'over')
+test('a press after a crash starts a fresh game', () => {
+  const game = createGame(PAIRS[0].id, { random: seededRandom(1) })
+  press(game)
+  game.obstacles.push({ x: WORLD.runnerX + 4, width: 16, height: 34 })
+  step(game, DT)
+  assert.equal(game.state, 'over')
 
-  press(run)
-  assert.equal(run.state, 'running')
-  assert.equal(run.distance, 0)
-  assert.equal(run.obstacles.length, 0)
-  step(run, DT)
-  assert.ok(run.obstacles.length >= 1, 'a fresh run sends a new first obstacle')
+  press(game)
+  assert.equal(game.state, 'running')
+  assert.equal(game.distance, 0)
+  assert.equal(game.obstacles.length, 0)
+  step(game, DT)
+  assert.ok(game.obstacles.length >= 1, 'a fresh game sends a new first obstacle')
 })
 
-test('each pair starts a fresh run with its own runner size', () => {
+test('each pair starts a fresh game with its own runner size', () => {
   for (const pair of PAIRS) {
-    const run = createRun(pair.id)
-    assert.equal(run.pair.id, pair.id)
-    assert.deepEqual(run.pair.runner, pair.runner)
-    assert.equal(run.state, 'ready')
-    assert.equal(run.obstacles.length, 0)
+    const game = createGame(pair.id)
+    assert.equal(game.pair.id, pair.id)
+    assert.deepEqual(game.pair.runner, pair.runner)
+    assert.equal(game.state, 'ready')
+    assert.equal(game.obstacles.length, 0)
   }
 })
 
@@ -218,8 +218,8 @@ test('every obstacle shape leaves a jump window several ticks wide at every spee
 
 test('spawned obstacles keep more than a full jump arc between them', () => {
   for (const pair of PAIRS) {
-    const run = createRun(pair.id, { random: seededRandom(7) })
-    press(run)
+    const game = createGame(pair.id, { random: seededRandom(7) })
+    press(game)
     const travel = WORLD.spawnX - (WORLD.runnerX + pair.runner.width)
     let previous = null
     let checked = 0
@@ -227,13 +227,13 @@ test('spawned obstacles keep more than a full jump arc between them', () => {
     // Watch obstacles appear. Keep a bot running so the world stays alive,
     // and check the gap between each new obstacle and the one before it.
     for (let i = 0; i < 6000 && checked < 40; i++) {
-      step(run, DT)
-      const spawned = run.obstacles[run.obstacles.length - 1]
-      if (run.obstacles.length > 0 && spawned !== previous) {
+      step(game, DT)
+      const spawned = game.obstacles[game.obstacles.length - 1]
+      if (game.obstacles.length > 0 && spawned !== previous) {
         if (previous) {
           const edgeGap = spawned.x - (previous.x + previous.width)
           // Both obstacles travel together, so this gap never changes.
-          const arrival = speedAt(run.distance + travel)
+          const arrival = speedAt(game.distance + travel)
           const before = jumpTimes(previous.height)
           const after = jumpTimes(spawned.height)
           // Worst case: the player jumps the instant the window opens for
@@ -249,13 +249,13 @@ test('spawned obstacles keep more than a full jump arc between them', () => {
         }
         previous = spawned
       }
-      const obstacle = nextObstacle(run)
-      if (obstacle && !run.runner.airborne) {
-        const speed = speedAt(run.distance)
+      const obstacle = nextObstacle(game)
+      if (obstacle && !game.runner.airborne) {
+        const speed = speedAt(game.distance)
         const window = jumpWindow(speed, obstacle, pair.runner.width)
-        if (distanceAhead(run, obstacle) <= window.latest - 2 * speed * DT) press(run)
+        if (distanceAhead(game, obstacle) <= window.latest - 2 * speed * DT) press(game)
       }
-      assert.equal(run.state, 'running', 'the observer bot should never crash')
+      assert.equal(game.state, 'running', 'the observer bot should never crash')
     }
     assert.ok(checked >= 20, `${pair.id} did not spawn enough obstacles to check`)
   }
@@ -265,9 +265,9 @@ test('a player who jumps at the first safe moment survives to top speed', () => 
   const target = distancePastCap()
   for (const pair of PAIRS) {
     for (const seed of [1, 2, 3]) {
-      const run = playRun(pair, seed, 'first', target)
-      assert.equal(run.state, 'running', `${pair.id} seed ${seed}: crashed at ${run.distance}`)
-      assert.ok(run.distance >= target, `${pair.id} seed ${seed}: stopped early`)
+      const game = playGame(pair, seed, 'first', target)
+      assert.equal(game.state, 'running', `${pair.id} seed ${seed}: crashed at ${game.distance}`)
+      assert.ok(game.distance >= target, `${pair.id} seed ${seed}: stopped early`)
     }
   }
 })
@@ -276,9 +276,9 @@ test('a player who jumps at the last safe moment also survives', () => {
   const target = distancePastCap()
   for (const pair of PAIRS) {
     for (const seed of [1, 2, 3]) {
-      const run = playRun(pair, seed, 'last', target)
-      assert.equal(run.state, 'running', `${pair.id} seed ${seed}: crashed at ${run.distance}`)
-      assert.ok(run.distance >= target, `${pair.id} seed ${seed}: stopped early`)
+      const game = playGame(pair, seed, 'last', target)
+      assert.equal(game.state, 'running', `${pair.id} seed ${seed}: crashed at ${game.distance}`)
+      assert.ok(game.distance >= target, `${pair.id} seed ${seed}: stopped early`)
     }
   }
 })

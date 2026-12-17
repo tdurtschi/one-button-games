@@ -90,6 +90,6 @@ test('a player who presses whenever a balloon is in reach finishes every difficu
       if (inReach) game.press()
     }
 
-    assert.ok(game.over, `the ${name} round could not be finished`)
+    assert.ok(game.over, `the ${name} game could not be finished`)
   }
 })
